@@ -17,15 +17,26 @@ A Spigot/Bukkit plugin framework for rapid Minecraft plugin development. Java 21
 
 ## Installation
 
+Add the JitPack repository and PeekLib dependency to your `pom.xml`:
+
+```xml
+<repositories>
+    <repository>
+        <id>jitpack.io</id>
+        <url>https://jitpack.io</url>
+    </repository>
+</repositories>
+```
+
 ### As a Plugin Dependency
 
-Add PeekLib to your `pom.xml` and install the PeekLib JAR on your server:
+Install the PeekLib JAR on your server and add as a provided dependency:
 
 ```xml
 <dependency>
-    <groupId>tech.aurasoftware.peeklib</groupId>
+    <groupId>com.github.GodSpeedUK</groupId>
     <artifactId>PeekLib</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>Tag</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -38,9 +49,9 @@ Shade PeekLib into your plugin JAR:
 
 ```xml
 <dependency>
-    <groupId>tech.aurasoftware.peeklib</groupId>
+    <groupId>com.github.GodSpeedUK</groupId>
     <artifactId>PeekLib</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>Tag</version>
     <scope>compile</scope>
 </dependency>
 ```
