@@ -7,7 +7,7 @@ A Spigot/Bukkit plugin framework for rapid Minecraft plugin development. Java 21
 - **Annotation-Based Commands** — Register commands via `@Command`, `@SubCommand`, `@Permission` annotations with automatic argument parsing and tab completion. No `plugin.yml` entries needed.
 - **Database ORM** — TypeORM-style entity annotations (`@Entity`, `@Id`, `@Column`) with async `Repository<T>` supporting MySQL, PostgreSQL, SQLite, and MongoDB. All operations return `CompletableFuture`.
 - **Configuration** — ConfigLib integration with custom serializers for `ItemStack` and `Location`. Simple `ConfigManager` for load/save/reload.
-- **Config-Driven GUIs** — YAML-based GUI definitions with layout grids, item key mapping, and built-in click actions (command, close, open, message, sound).
+- **Config-Driven GUIs** — YAML-based GUI definitions with layout grids, item key mapping, and built-in click actions (command, close, open, message, sound). The same file can be drawn per player, with placeholders, paged lists and clicks bound in code.
 - **Item Builder** — Fluent API for creating `ItemStack` instances with enchantments, lore, custom model data, skull textures, and more.
 - **Scoreboard API** — Per-player scoreboards with flicker-free line updates.
 - **Message Utilities** — JSON chat component builder with hover/click events, action bar, and title/subtitle utilities.
@@ -105,7 +105,7 @@ CommandManager commandManager = new CommandManager(this);
 commandManager.register(new EconomyCommand());
 ```
 
-Built-in argument parsers: `String`, `int`/`Integer`, `double`/`Double`, `boolean`/`Boolean`, `Player`. Register custom parsers with `commandManager.registerParser(myParser)`.
+Built-in argument parsers: `String`, `int`/`Integer`, `double`/`Double`, `boolean`/`Boolean`, `Player`. Register custom parsers with `commandManager.registerParser(myParser)`. A parser can override `tabComplete(CommandSender sender, String partial)` to offer only what that sender may see.
 
 ### Database
 
@@ -210,6 +210,15 @@ configManager.save(config);
 config = configManager.reload(MyConfig.class);
 ```
 
+Keys are the field names. For another style, pass a tweak; `save` and `reload` keep using it:
+
+```java
+import tech.aurasoftware.peeklib.lib.configlib.NameFormatters;
+
+MyConfig config = configManager.load(MyConfig.class, "config.yml",
+        b -> b.setNameFormatter(NameFormatters.LOWER_KEBAB_CASE));   // server-name, max-players
+```
+
 Custom serializers for `ItemStack` and `Location`:
 
 ```java
@@ -244,7 +253,7 @@ gui:
         - type: message
           value: "&aYou purchased a Flame Sword!"
         - type: sound
-          value: ENTITY_PLAYER_LEVELUP
+          value: ENTITY_PLAYER_LEVELUP   # or the key: entity.player.levelup
     g:
       material: LIME_STAINED_GLASS_PANE
       name: " "
@@ -268,6 +277,79 @@ Gui shopGui = guiManager.loadFromConfig("shop", section);
 shopGui.open(player);
 ```
 
+Item keys: `material`, `amount`, `name`, `lore`, `customModelData`, `enchantments`, `flags`, `unbreakable`, `glow`, `actions`.
+
+**Per-player GUIs from the same file:**
+
+A GUI loaded with `loadFromConfig` is the same for everyone. For a menu that shows a player's own data, load the file as a template and say in code what the config cannot know. The file keeps deciding where things are and what they look like.
+
+```yaml
+title: "&8Friends of %player%"
+rows: 3
+items:
+  i:
+    material: BOOK
+    name: "&dFriends &7(%count%)"
+  f:                       # one friend per f in the layout
+    material: PLAYER_HEAD
+    name: "&d%name%"
+    lore: ["&fStatus: %status%"]
+  p:
+    material: ARROW
+    name: "&7Page %page%/%pages%"
+  n:
+    material: ARROW
+    name: "&7Page %page%/%pages%"
+  empty:                   # a longer key is a named look, not placed by the layout
+    material: GRAY_DYE
+    name: "&cNo friends yet"
+layout:
+  - "    i    "
+  - " fffffff "
+  - "p       n"
+```
+
+```java
+GuiTemplate template = guiManager.loadTemplate(section);
+
+template.create(gui -> {
+    gui.placeholder("player", player.getName()).placeholder("count", friends.size());
+    gui.list('f', friends, (friend, icon) -> icon
+            .base(headOf(friend))                         // style a prepared stack
+            .placeholder("name", friend.name())
+            .placeholder("status", friend.isOnline() ? "Online" : "Offline")
+            .onClick((clicker, event) -> {
+                remove(friend);
+                gui.refresh();                            // redraw in place
+            }));
+    gui.whenEmpty('f', "empty");                          // shown in the middle f slot
+    gui.pager('f', 'p', 'n');                             // arrows appear when there is a page to go to
+}).onClose(closer -> save(closer)).open(player);
+```
+
+The renderer runs on every `open` and `refresh`. Other things it can do with a layout character: `gui.icon('s').item("locked")` (show a named look), `.material(Material.DIAMOND)`, `.hide()`, `.onClick(...)`. Text is colourised first and placeholders are filled in after, so a value is shown exactly as given.
+
+**GUI files from a config class:**
+
+`GuiConfig` is the same file as a ConfigLib class, for plugins that keep their defaults in code. Extend it to keep a menu's own settings in the same file.
+
+```java
+@Configuration
+public class FriendsGui extends GuiConfig {
+    public String online = "&bOnline";
+
+    public FriendsGui() {
+        super("&8Friends", 3);
+        item("f", new GuiItemConfig("PLAYER_HEAD", "&d%name%", "&fStatus: %status%"));
+        item("b", new GuiItemConfig("ARROW", "&bBack").action("command", "menu"));
+        layout("         ", " fffffff ", "b        ");
+    }
+}
+
+FriendsGui config = configManager.load(FriendsGui.class, "guis/friends.yml");
+GuiTemplate template = config.toTemplate(guiManager);
+```
+
 **Programmatic GUI creation:**
 
 ```java
@@ -277,6 +359,8 @@ gui.setItem(13, new GuiItem(
 ).addAction(new MessageAction("&aYou clicked the diamond!")));
 gui.open(player);
 ```
+
+While a GUI is open, `setItem`, `removeItem` and `clear` show at once. `gui.onClose(player -> ...)` runs when a player stops looking at it, and `gui.onRender(g -> ...)` with `gui.refresh()` redraws it from code. Any number of `GuiManager`s share one click listener.
 
 **Available actions:** `CommandAction`, `CloseAction`, `OpenGuiAction`, `MessageAction`, `SoundAction`
 
@@ -293,8 +377,8 @@ ItemStack item = new ItemBuilder(Material.DIAMOND_SWORD)
     .customModelData(1001)
     .build();
 
-// Glowing item (hidden enchant)
-ItemStack glow = new ItemBuilder(Material.NETHER_STAR)
+// Glowing item (glint override on 1.20.5+, a hidden enchant before that)
+ItemStack glow = new ItemBuilder(Material.DIAMOND)
     .name("&eSpecial Item")
     .glow()
     .build();
@@ -372,6 +456,13 @@ if (attackCooldown.isOnCooldown(player.getName())) {
     return;
 }
 attackCooldown.set(player.getName());
+
+// Act at the moment a cooldown ends
+TaskBuilder.of(this).sync().repeat(20L).run(() -> {
+    for (String key : attackCooldown.sweepExpired()) {
+        // key's cooldown ran out since the last sweep
+    }
+});
 ```
 
 ### Scheduler
@@ -441,6 +532,25 @@ data.setCoins(data.getCoins() + 100);
 ```
 
 Data is automatically loaded on join and saved on quit.
+
+---
+
+## Changes in 1.2.0
+
+- **GUIs per player.** `GuiTemplate` / `TemplateGui`: placeholders in the title, names and lore, paged lists, page arrows, named looks, and clicks bound to a layout character in code.
+- **`Gui`.** Changes show in an open GUI at once; `refresh()`, `onRender`, `onClose`, `removeItem`, `clear`, `isViewing`. Rows are kept between 1 and 6.
+- **One click listener.** Creating a second `GuiManager` no longer makes every click run twice.
+- **`GuiConfig`, `GuiItemConfig`, `GuiActionConfig`.** The GUI file as a ConfigLib class.
+- **`ItemTemplate`** and **`Placeholders`.** An item as written in config, built with placeholders.
+- **`ConfigManager.load(..., tweak)`.** Custom ConfigLib settings such as kebab-case keys, kept by `save` and `reload`. `save` used to ignore them.
+- **Item keys.** `glow: true` is new; `custom-model-data` is read as well as `customModelData`.
+- **Sounds.** A `sound` action takes the sound's key or its constant name, and no longer depends on `Sound` being an enum. `new SoundAction(String key, volume, pitch)` plays resource-pack sounds.
+- **`ItemBuilder.glow()`** no longer uses `Enchantment.LUCK`, which newer servers do not have.
+- **Layouts.** A row shorter than nine characters no longer shifts the rows below it.
+- **`Cooldown.sweepExpired()`.** The keys whose cooldown ran out since the last call.
+- **`ArgumentParser.tabComplete(CommandSender, String)`.** Completions that depend on who is typing. `tabComplete(String)` is now optional.
+
+Everything in 1.1.0 is still there and behaves the same, with these exceptions: `glow()` adds no enchantment on 1.20.5+, an item with an empty `name` keeps its vanilla name, and `ItemStackSerializer.deserialize` reads a missing `material` as `STONE`.
 
 ---
 

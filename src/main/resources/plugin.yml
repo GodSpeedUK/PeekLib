@@ -1,5 +1,5 @@
 main: tech.aurasoftware.peeklib.PeekLib
-version: 1.1.0-SNAPSHOT
+version: 1.2.0
 name: PeekLib
 author: iCodeThings
 api-version: 1.13

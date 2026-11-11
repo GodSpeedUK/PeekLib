@@ -2,6 +2,7 @@ package tech.aurasoftware.peeklib.item;
 
 import org.bukkit.Color;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
@@ -12,12 +13,15 @@ import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.potion.PotionEffect;
 import tech.aurasoftware.peeklib.utils.Utils;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
 public class ItemBuilder {
+
+    private static final Method GLINT_OVERRIDE = findGlintOverride();
 
     private final ItemStack item;
     private final ItemMeta meta;
@@ -93,9 +97,35 @@ public class ItemBuilder {
     }
 
     public ItemBuilder glow() {
-        meta.addEnchant(Enchantment.LUCK, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+        applyGlow(meta);
         return this;
+    }
+
+    /**
+     * Gives an item the enchantment glint: through the glint override where the server has it
+     * (1.20.5+), otherwise through a hidden enchantment.
+     */
+    public static void applyGlow(ItemMeta meta) {
+        if (GLINT_OVERRIDE != null) {
+            try {
+                GLINT_OVERRIDE.invoke(meta, Boolean.TRUE);
+                return;
+            } catch (ReflectiveOperationException ignored) {
+            }
+        }
+        Enchantment enchantment = Enchantment.getByKey(NamespacedKey.minecraft("luck_of_the_sea"));
+        if (enchantment != null) {
+            meta.addEnchant(enchantment, 1, true);
+            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+        }
+    }
+
+    private static Method findGlintOverride() {
+        try {
+            return ItemMeta.class.getMethod("setEnchantmentGlintOverride", Boolean.class);
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
     }
 
     public ItemBuilder skullOwner(String owner) {

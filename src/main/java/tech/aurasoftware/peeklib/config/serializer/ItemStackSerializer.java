@@ -1,14 +1,12 @@
 package tech.aurasoftware.peeklib.config.serializer;
 
-import org.bukkit.Material;
-import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import tech.aurasoftware.peeklib.utils.Utils;
+import tech.aurasoftware.peeklib.item.ItemTemplate;
 
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class ItemStackSerializer {
 
@@ -47,55 +45,12 @@ public class ItemStackSerializer {
         return map;
     }
 
-    @SuppressWarnings("unchecked")
+    /**
+     * Builds an item from its map form. Reads the same keys as {@link ItemTemplate}.
+     *
+     * @throws IllegalArgumentException when the material is not an item
+     */
     public static ItemStack deserialize(Map<String, Object> map) {
-        Material material = Material.valueOf(((String) map.get("material")).toUpperCase());
-        int amount = map.containsKey("amount") ? ((Number) map.get("amount")).intValue() : 1;
-
-        ItemStack item = new ItemStack(material, amount);
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) return item;
-
-        if (map.containsKey("name")) {
-            meta.setDisplayName(Utils.colorize((String) map.get("name")));
-        }
-
-        if (map.containsKey("lore")) {
-            List<String> lore = ((List<String>) map.get("lore")).stream()
-                    .map(Utils::colorize)
-                    .collect(Collectors.toList());
-            meta.setLore(lore);
-        }
-
-        if (map.containsKey("customModelData")) {
-            meta.setCustomModelData(((Number) map.get("customModelData")).intValue());
-        }
-
-        if (map.containsKey("enchantments")) {
-            Map<String, Object> enchants = (Map<String, Object>) map.get("enchantments");
-            enchants.forEach((key, value) -> {
-                Enchantment ench = Enchantment.getByKey(org.bukkit.NamespacedKey.minecraft(key.toLowerCase()));
-                if (ench != null) {
-                    meta.addEnchant(ench, ((Number) value).intValue(), true);
-                }
-            });
-        }
-
-        if (map.containsKey("flags")) {
-            List<String> flags = (List<String>) map.get("flags");
-            flags.forEach(flag -> {
-                try {
-                    meta.addItemFlags(ItemFlag.valueOf(flag.toUpperCase()));
-                } catch (IllegalArgumentException ignored) {
-                }
-            });
-        }
-
-        if (map.containsKey("unbreakable")) {
-            meta.setUnbreakable((Boolean) map.get("unbreakable"));
-        }
-
-        item.setItemMeta(meta);
-        return item;
+        return ItemTemplate.fromMap(map).build();
     }
 }

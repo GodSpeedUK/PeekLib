@@ -227,14 +227,14 @@ public class CommandManager {
             String subName = args[0].toLowerCase();
             SubCommandInfo sub = info.subCommands().get(subName);
             if (sub != null) {
-                return getSubCommandTabCompletions(sub, args);
+                return getSubCommandTabCompletions(sub, sender, args);
             }
         }
 
         return Collections.emptyList();
     }
 
-    private List<String> getSubCommandTabCompletions(SubCommandInfo sub, String[] args) {
+    private List<String> getSubCommandTabCompletions(SubCommandInfo sub, CommandSender sender, String[] args) {
         // args[0] = subcommand name, args[1..] = subcommand args
         // paramTypes[0] = sender, paramTypes[1..] = arguments
         List<Class<?>> paramTypes = sub.parameterTypes();
@@ -244,7 +244,7 @@ public class CommandManager {
             Class<?> type = paramTypes.get(paramIndex);
             ArgumentParser<?> parser = parsers.get(type);
             if (parser != null) {
-                return parser.tabComplete(args[args.length - 1]);
+                return parser.tabComplete(sender, args[args.length - 1]);
             }
         }
 
