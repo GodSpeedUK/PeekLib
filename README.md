@@ -1,6 +1,6 @@
 # PeekLib
 
-A Spigot/Bukkit plugin framework for rapid Minecraft plugin development. Java 21, Maven.
+A Paper (Spigot-compatible) plugin framework for rapid Minecraft plugin development. Java 21, Maven.
 
 ## Features
 
@@ -392,24 +392,43 @@ ItemStack skull = new ItemBuilder(Material.PLAYER_HEAD)
 
 ### Scoreboard
 
+Sidebars use Paper's Adventure API, so PeekLib needs Paper (or a fork) from 1.20.4. Text may mix
+MiniMessage tags (`<gradient:gold:yellow>`, `<rainbow>`), legacy `&` codes and `#RRGGBB` hex
+colours; see `Text.parse`.
+
 ```java
 ScoreboardManager scoreboardManager = new ScoreboardManager(this);
 
-PeekScoreboard sb = scoreboardManager.create(player, "&6My Server");
+PeekScoreboard sb = scoreboardManager.create(player, "<gradient:gold:yellow>My Server</gradient>");
+sb.setNumbersHidden(true); // hide the red score numbers
 sb.setLines(List.of(
     "&7Welcome, &f" + player.getName(),
     "",
     "&7Balance: &a$1,000",
-    "&7Rank: &eVIP",
-    "",
-    "&7play.myserver.com"
+    "&7Rank: &eVIP"
 ));
 
-// Update a single line without flicker
+// Only rows whose text changed are rewritten, so calling setLines every tick is cheap and
+// does not flicker. A different number of rows adds or drops rows at the bottom.
+sb.setLines(newLines);
+
+// Rewrite one existing row (it cannot add or drop rows)
 sb.setLine(2, "&7Balance: &a$2,000");
 
-// Remove
 scoreboardManager.remove(player);
+```
+
+At most 15 rows are drawn (`PeekScoreboard.MAX_LINES`).
+
+**Animated text.** `AnimatedText` is a config class: fixed `text`, or `frames` that cycle every
+`interval` ticks. You own the tick counter, so every player sees the same frame.
+
+```java
+@Configuration
+public class MyConfig {
+    public AnimatedText title = AnimatedText.of(10, "<gold>Server", "<yellow>Server");
+}
+// each update: sb.setTitle(config.title.at(tick));
 ```
 
 ### Message Utilities

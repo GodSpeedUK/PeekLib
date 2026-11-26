@@ -15,7 +15,7 @@ The main entry point is `PeekLib` extending `JavaPlugin`. Managers are initializ
 
 ## Architecture
 
-- Spigot API 1.20.4 (`provided` scope — do not shade it)
+- Paper API 1.20.4 (`provided` scope — do not shade it; sidebars use Adventure/MiniMessage and number formats)
 - All other dependencies (ConfigLib, HikariCP, MongoDB driver, Gson) are `compile` scope and shaded/relocated via `maven-shade-plugin`
 - Plugin metadata lives in `src/main/resources/plugin.yml`
 - Keep the main plugin class thin; delegate logic to dedicated managers/services
