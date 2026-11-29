@@ -54,6 +54,15 @@ class TextTest {
     }
 
     @Test
+    void hexInsideMiniMessageTagsIsLeftToTheTag() {
+        assertEquals("<white>Online: <#30343B> / <gradient:#00E5FF:#008CFF:#174BFF>play</gradient>",
+                Text.toMiniMessage("<white>Online: <#30343B> / <gradient:#00E5FF:#008CFF:#174BFF>play</gradient>"));
+        assertEquals("Online: 2 / 20", plain("<white>Online: 2<#30343B> / 20"));
+        assertEquals("play.pvpmines.net", plain("<gradient:#00E5FF:#008CFF:#174BFF>play.pvpmines.net</gradient>"));
+        assertEquals("Hi", plain("<color:#ff8800>Hi"));
+    }
+
+    @Test
     void conversionIsMiniMessage() {
         assertEquals("<reset><gold><bold>Hi", Text.toMiniMessage("&6&lHi"));
     }

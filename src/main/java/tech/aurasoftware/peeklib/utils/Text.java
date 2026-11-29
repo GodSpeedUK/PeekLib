@@ -19,7 +19,12 @@ public final class Text {
     private static final MiniMessage MINI = MiniMessage.miniMessage();
 
     private static final char SECTION = (char) 167;
-    private static final Pattern HEX = Pattern.compile("&?#([a-fA-F0-9]{6})");
+    /**
+     * {@code &#RRGGBB}, or a bare {@code #RRGGBB} that is not part of a MiniMessage tag: a hex colour
+     * right after {@code <} or {@code :} ({@code <#30343B>}, {@code <gradient:#00E5FF:#008CFF>},
+     * {@code <color:#ff8800>}) belongs to the tag and is left alone.
+     */
+    private static final Pattern HEX = Pattern.compile("&#([a-fA-F0-9]{6})|(?<![<:])#([a-fA-F0-9]{6})");
     private static final Pattern LEGACY = Pattern.compile("&([0-9a-fk-orA-FK-OR])");
 
     private static final String[] COLOR_TAGS = {
@@ -45,7 +50,8 @@ public final class Text {
         String text = input.replace(SECTION, '&');
 
         Matcher hex = HEX.matcher(text);
-        text = hex.replaceAll(result -> "<reset><#" + result.group(1) + ">");
+        text = hex.replaceAll(result -> "<reset><#"
+                + (result.group(1) != null ? result.group(1) : result.group(2)) + ">");
 
         Matcher legacy = LEGACY.matcher(text);
         return legacy.replaceAll(result -> Matcher.quoteReplacement(legacyTag(result.group(1).charAt(0))));

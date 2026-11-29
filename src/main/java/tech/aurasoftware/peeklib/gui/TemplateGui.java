@@ -33,6 +33,7 @@ public final class TemplateGui extends Gui {
     private final Map<Character, GuiIcon> icons = new HashMap<>();
     private final Map<Character, ListBinding<?>> lists = new HashMap<>();
     private final Map<Character, String> emptyItems = new HashMap<>();
+    private final Map<Character, Integer> emptySlots = new HashMap<>();
     private final Map<Character, Pager> pagers = new HashMap<>();
     private final Map<Character, Integer> pages = new HashMap<>();
     private UnaryOperator<String> textProcessor = UnaryOperator.identity();
@@ -85,6 +86,18 @@ public final class TemplateGui extends Gui {
     /** Names the item shown in the middle of a list's slots while the list is empty. */
     public TemplateGui whenEmpty(char listKey, String itemKey) {
         emptyItems.put(listKey, itemKey);
+        emptySlots.remove(listKey);
+        return this;
+    }
+
+    /**
+     * Names the item shown while a list is empty and the inventory slot it goes in, which need
+     * not be one of the list's own slots (a menu drawn over a resource-pack background puts it
+     * where the background has room for it).
+     */
+    public TemplateGui whenEmpty(char listKey, String itemKey, int slot) {
+        emptyItems.put(listKey, itemKey);
+        emptySlots.put(listKey, slot);
         return this;
     }
 
@@ -135,6 +148,7 @@ public final class TemplateGui extends Gui {
         icons.clear();
         lists.clear();
         emptyItems.clear();
+        emptySlots.clear();
         pagers.clear();
         if (renderer != null) {
             renderer.accept(this);
@@ -176,7 +190,8 @@ public final class TemplateGui extends Gui {
         if (list.entries().isEmpty()) {
             String emptyItem = emptyItems.get(key);
             if (emptyItem != null) {
-                draw(List.of(slots.get(slots.size() / 2)), new GuiIcon(), emptyItem);
+                Integer slot = emptySlots.get(key);
+                draw(List.of(slot != null ? slot : slots.get(slots.size() / 2)), new GuiIcon(), emptyItem);
             }
             return;
         }
